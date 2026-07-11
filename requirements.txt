@@ -1,0 +1,6 @@
+flask
+flask-sock
+ultralytics
+opencv-python-headless
+scipy
+numpy

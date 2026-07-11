@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CrowdVision</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;500;700;900&display=swap" rel="stylesheet"/>
+<style>
+  :root{
+    --bg:#04060d;--panel:#090e1a;--border:#152030;
+    --accent:#00e5ff;--red:#ff3d71;--green:#00ff9d;
+    --orange:#ff8c00;--purple:#c084fc;--dim:#3a5070;--text:#b8d0e8;
+    --mono:'Share Tech Mono',monospace;--ui:'Barlow',sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--text);
+            font-family:var(--ui);overflow:hidden}
+  body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+    background:repeating-linear-gradient(0deg,transparent,transparent 2px,
+    rgba(0,0,0,.07) 2px,rgba(0,0,0,.07) 4px)}
+
+  #root{display:grid;grid-template-rows:46px 1fr;
+        grid-template-columns:1fr 310px;height:100vh}
+
+  header{grid-column:1/-1;display:flex;align-items:center;gap:10px;
+         padding:0 16px;background:var(--panel);border-bottom:1px solid var(--border)}
+  .logo{font-family:var(--mono);font-size:16px;color:var(--accent);letter-spacing:3px}
+  .logo span{color:var(--red)}
+
+  /* ── Live blinker ── */
+  .blinker{display:flex;align-items:center;gap:6px;
+           font-family:var(--mono);font-size:10px;letter-spacing:1px}
+  .blinker-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+  .blinker-dot.live{background:var(--green);
+    animation:pulse-live 1.4s ease-in-out infinite}
+  .blinker-dot.stopped{background:var(--red)}
+  .blinker-dot.connecting{background:var(--orange);
+    animation:pulse-live 0.7s ease-in-out infinite}
+  @keyframes pulse-live{
+    0%{box-shadow:0 0 0 0 rgba(0,255,157,.7)}
+    70%{box-shadow:0 0 0 8px rgba(0,255,157,0)}
+    100%{box-shadow:0 0 0 0 rgba(0,255,157,0)}}
+  #blinker-label{color:var(--green)}
+  #blinker-label.stopped{color:var(--red)}
+  #blinker-label.connecting{color:var(--orange)}
+
+  .tog-group{display:flex;gap:5px;margin-left:10px;align-items:center}
+  .tog-lbl{font-family:var(--mono);font-size:10px;color:var(--dim)}
+  .tog{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:3px;
+       border:1px solid var(--border);color:var(--dim);background:transparent;
+       cursor:pointer;letter-spacing:1px;transition:all .2s}
+  .tog.active-bn{border-color:var(--orange);color:var(--orange);background:rgba(255,140,0,.12)}
+  .tog.active-hm{border-color:var(--accent);color:var(--accent);background:rgba(0,229,255,.10)}
+  .ml{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--dim)}
+
+  #video-wrap{position:relative;background:#000;
+              border-right:1px solid var(--border);overflow:hidden}
+  #feed{width:100%;height:100%;object-fit:contain;display:block}
+  #nosig{position:absolute;inset:0;display:flex;flex-direction:column;
+         align-items:center;justify-content:center;gap:10px;
+         font-family:var(--mono);color:var(--dim);font-size:13px}
+  .spin{width:28px;height:28px;border:2px solid var(--border);
+        border-top-color:var(--accent);border-radius:50%;animation:rot .7s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+
+  #sidebar{display:flex;flex-direction:column;background:var(--panel);overflow-y:auto}
+  .sec{padding:10px 13px;border-bottom:1px solid var(--border)}
+  .st{font-family:var(--mono);font-size:9px;letter-spacing:2px;
+      color:var(--dim);text-transform:uppercase;margin-bottom:6px}
+
+  #cnt{font-family:var(--mono);font-size:46px;color:var(--accent);line-height:1;
+       text-shadow:0 0 18px rgba(0,229,255,.35)}
+  .csub{font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:1px;margin-top:2px}
+
+  /* Temporal chart */
+  #tchart{width:100%;height:70px;display:block;margin-top:8px}
+  .chart-legend{display:flex;gap:12px;margin-top:3px}
+  .cl{font-family:var(--mono);font-size:9px;display:flex;align-items:center;gap:4px}
+  .cl-dot{width:8px;height:2px;border-radius:1px}
+
+  .pills3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:4px}
+  .pills2{display:flex;gap:5px}
+  .pill{padding:6px 3px;border-radius:4px;border:1px solid var(--border);
+        text-align:center;font-family:var(--mono)}
+  .pill .pv{font-size:18px;line-height:1}
+  .pill .pk{font-size:8px;letter-spacing:1px;color:var(--dim);margin-top:1px}
+  .pmov{border-color:var(--green)}  .pmov .pv{color:var(--green)}
+  .pslow{border-color:var(--accent)}.pslow .pv{color:var(--accent)}
+  .pstand{border-color:var(--red)}  .pstand .pv{color:var(--red)}
+  .pbn{border-color:var(--orange);flex:1}.pbn .pv{color:var(--orange)}
+  .pstat{border-color:var(--purple);flex:1}.pstat .pv{color:var(--purple)}
+
+  #grid{display:grid;grid-template-columns:repeat({{ grid_cols }},1fr);gap:3px}
+  .cell{border:1px solid var(--border);border-radius:2px;padding:3px 2px;
+        text-align:center;font-family:var(--mono);font-size:12px;
+        transition:background .25s,color .25s,border-color .25s}
+  .hot{background:rgba(255,61,113,.18);border-color:var(--red);color:var(--red)}
+  .warm{background:rgba(255,140,0,.12);border-color:var(--orange);color:var(--orange)}
+  .cool{background:rgba(0,255,157,.06);border-color:var(--green);color:var(--green)}
+  .bn-curr{background:rgba(255,80,0,.25);border-color:#ff5000;color:#ff8040}
+  .bn-pred{background:rgba(192,100,252,.22);border-color:var(--purple);color:var(--purple)}
+
+  #hmPanel{width:100%;border-radius:3px;border:1px solid var(--border);
+           margin-top:5px;display:block}
+
+  .ins-row{display:flex;justify-content:space-between;padding:2px 0;
+           border-bottom:1px solid rgba(21,32,48,.5)}
+  .ins-k{color:var(--dim);font-family:var(--mono);font-size:10px}
+  .ins-v{color:var(--text);font-family:var(--mono);font-size:10px}
+  .ins-v.rising{color:var(--red)}.ins-v.falling{color:var(--green)}
+  .ins-v.flowing{color:var(--green)}.ins-v.stagnant{color:var(--red)}
+
+  #talog,#log{font-family:var(--mono);font-size:10px;color:var(--dim);
+              line-height:1.7;max-height:88px;overflow-y:auto}
+  .lt{color:var(--accent)}.lm{color:var(--text)}.lw{color:var(--red)}.lg{color:var(--green)}
+  ::-webkit-scrollbar{width:3px}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+<div id="root">
+  <header>
+    <div class="logo">Crowd<span>Vision</span></div>
+    <div class="blinker" style="margin-left:8px">
+      <div class="blinker-dot connecting" id="blinkDot"></div>
+      <span id="blinker-label" class="connecting">CONNECTING</span>
+    </div>
+    <div class="tog-group" style="margin-left:16px">
+      <span class="tog-lbl">BN:</span>
+      <button class="tog active-bn" id="togCurr" onclick="setBnMode('current')">CURRENT</button>
+      <button class="tog"           id="togPred" onclick="setBnMode('predicted')">PREDICTED</button>
+    </div>
+    <div class="tog-group">
+      <span class="tog-lbl">HM:</span>
+      <button class="tog active-hm" id="togFrame" onclick="setHmView('frame')">FRAME</button>
+      <button class="tog"           id="togCum"   onclick="setHmView('cumulative')">CUMUL</button>
+    </div>
+    <div class="ml" id="fpsEl">-- FPS</div>
+  </header>
+
+  <div id="video-wrap">
+    <img id="feed" alt=""/>
+    <div id="nosig"><div class="spin"></div>Waiting for stream…</div>
+  </div>
+
+  <div id="sidebar">
+    <!-- Count + temporal chart -->
+    <div class="sec">
+      <div class="st">Global Count</div>
+      <div id="cnt">—</div>
+      <div class="csub">PERSONS DETECTED</div>
+      <canvas id="tchart"></canvas>
+      <div class="chart-legend">
+        <div class="cl"><div class="cl-dot" style="background:#00e5ff"></div><span style="color:var(--dim)">count</span></div>
+        <div class="cl"><div class="cl-dot" style="background:rgba(0,255,157,.6)"></div><span style="color:var(--dim)">speed (px/f)</span></div>
+      </div>
+    </div>
+
+    <!-- Movement -->
+    <div class="sec">
+      <div class="st">Movement Classification</div>
+      <div class="pills3">
+        <div class="pill pmov"><div class="pv" id="pmov">0</div><div class="pk">MOVING</div></div>
+        <div class="pill pslow"><div class="pv" id="pslow">0</div><div class="pk">SLOW</div></div>
+        <div class="pill pstand"><div class="pv" id="pstand">0</div><div class="pk">STANDING</div></div>
+      </div>
+      <div class="pills2">
+        <div class="pill pbn"><div class="pv" id="pbn">0</div><div class="pk">BOTTLENECKS</div></div>
+        <div class="pill pstat"><div class="pv" id="pstat">0s</div><div class="pk">MAX STATIONARY</div></div>
+      </div>
+    </div>
+
+    <!-- Grid -->
+    <div class="sec">
+      <div class="st">4×4 Region Density</div>
+      <div id="grid"></div>
+    </div>
+
+    <!-- Heatmap panel (sidebar) -->
+    <div class="sec">
+      <div class="st" id="hmTitle">Frame Heatmap (JET)</div>
+      <img id="hmPanel" src="" alt="heatmap"/>
+    </div>
+
+    <!-- Analytics insights -->
+    <div class="sec">
+      <div class="st">Analytics · Flow Dynamics</div>
+      <div id="insBox"></div>
+    </div>
+
+    <!-- Turnaround log -->
+    <div class="sec">
+      <div class="st">Turnaround Log</div>
+      <div id="talog">Waiting for turnaround events…</div>
+    </div>
+
+    <!-- Event log -->
+    <div class="sec" style="flex:1">
+      <div class="st">Event Log</div>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── Temporal chart ── */
+const tc=document.getElementById('tchart'), tx=tc.getContext('2d');
+let tcData=[];
+
+function drawChart(){
+  const W=tc.offsetWidth||284, H=70;
+  tc.width=W; tc.height=H; tx.clearRect(0,0,W,H);
+  if(tcData.length<2) return;
+
+  const counts=tcData.map(p=>p.count);
+  const speeds=tcData.map(p=>p.speed);
+  const maxC=Math.max(...counts,1);
+  const maxS=Math.max(...speeds,0.1);
+  const ts=tcData.map(p=>p.t);
+  const minT=ts[0], range=ts[ts.length-1]-minT||1;
+
+  const xp=t=>(t-minT)/range*W;
+  const yC=v=>H-(v/maxC)*H*0.85-2;
+  const yS=v=>H-(v/maxS)*H*0.5-2;
+
+  // Count fill
+  tx.beginPath(); tx.moveTo(xp(ts[0]),H);
+  tcData.forEach((p,i)=>tx.lineTo(xp(ts[i]),yC(p.count)));
+  tx.lineTo(xp(ts[ts.length-1]),H); tx.closePath();
+  const gC=tx.createLinearGradient(0,0,0,H);
+  gC.addColorStop(0,'rgba(0,229,255,.28)'); gC.addColorStop(1,'rgba(0,229,255,.02)');
+  tx.fillStyle=gC; tx.fill();
+
+  // Count line
+  tx.beginPath();
+  tcData.forEach((p,i)=>i?tx.lineTo(xp(ts[i]),yC(p.count)):tx.moveTo(xp(ts[i]),yC(p.count)));
+  tx.strokeStyle='#00e5ff'; tx.lineWidth=1.5; tx.stroke();
+
+  // Speed line (dashed)
+  tx.beginPath(); tx.setLineDash([3,3]);
+  tcData.forEach((p,i)=>i?tx.lineTo(xp(ts[i]),yS(p.speed)):tx.moveTo(xp(ts[i]),yS(p.speed)));
+  tx.strokeStyle='rgba(0,255,157,.65)'; tx.lineWidth=1.2; tx.stroke(); tx.setLineDash([]);
+
+  // Peak marker
+  const pi=counts.indexOf(Math.max(...counts));
+  tx.fillStyle='#ff3d71'; tx.font='8px Share Tech Mono';
+  tx.fillText('▲'+counts[pi], Math.min(xp(ts[pi]),W-34), Math.max(yC(counts[pi])-3,9));
+}
+
+/* ── Grid ── */
+const GRID_ROWS={{ grid_rows }}, GRID_COLS={{ grid_cols }};
+const GRID_TOTAL=GRID_ROWS*GRID_COLS;
+const gridEl=document.getElementById('grid'); const cells=[];
+for(let i=0;i<GRID_TOTAL;i++){
+  const d=document.createElement('div');d.className='cell';d.textContent='0';
+  gridEl.appendChild(d);cells.push(d);
+}
+function updGrid(flat,bns,bnMode){
+  if(!flat||flat.length<GRID_TOTAL) return;
+  const bnSet=new Set((bns||[]).map(b=>b[0]*GRID_COLS+b[1]));
+  const mx=Math.max(...flat,1);
+  const bc=bnMode==='predicted'?'bn-pred':'bn-curr';
+  flat.forEach((v,i)=>{
+    cells[i].textContent=v;
+    cells[i].className='cell '+(bnSet.has(i)?bc:v/mx>.72?'hot':v/mx>.38?'warm':'cool');
+  });
+}
+
+/* ── Insights + Flow Dynamics combined ── */
+const insBox=document.getElementById('insBox');
+function updInsights(ins,maxStat){
+  if(!ins) return;
+  const rows=[
+    ['Density Trend',    ins.density_trend,   ins.density_trend],
+    ['Count Peak / Low', `${ins.count_peak} / ${ins.count_low}`, ''],
+    ['Mean Speed (px/f)',ins.mean_speed,       ''],
+    ['Flow Pattern',     ins.flow_label,       ins.flow_label],
+    ['Active BNs',       ins.active_bns,       ''],
+    ['Avg BN Duration',  `${ins.avg_bn_duration}s`, ''],
+    ['BN Events (2min)', ins.bn_events,        ''],
+    ['Turnarounds (2m)', ins.turnaround_count, ''],
+    ['Avg Turnaround',   `${ins.avg_turnaround}s`,  ''],
+    ['Max Stationary',   `${maxStat}s`,        ''],
+  ];
+  insBox.innerHTML=rows.map(([k,v,c])=>
+    `<div class="ins-row"><span class="ins-k">${k}</span><span class="ins-v ${c}">${v}</span></div>`
+  ).join('');
+}
+
+/* ── Turnaround log ── */
+const talogEl=document.getElementById('talog');
+function updTurnaround(ta){
+  if(!ta||ta.length===0){talogEl.textContent='No turnaround events yet'; return;}
+  talogEl.innerHTML=[...ta].reverse().map(e=>{
+    const ts=new Date(e.time*1000).toTimeString().slice(0,8);
+    return `<span class="lt">[${ts}]</span> Track <span style="color:var(--accent)">#${e.id}</span>`+
+           ` resumed after <span style="color:var(--orange)">${e.duration}s</span> stationary`;
+  }).join('<br>');
+}
+
+/* ── Heatmap panel ── */
+const hmPanel=document.getElementById('hmPanel');
+const hmTitle=document.getElementById('hmTitle');
+let currentHmView='frame';
+function updHeatmap(d){
+  if(currentHmView==='cumulative'&&d.cum_heatmap){
+    hmPanel.src='data:image/jpeg;base64,'+d.cum_heatmap;
+    hmTitle.textContent='Cumulative Heatmap (HOT)';
+  } else if(d.frame_heatmap){
+    hmPanel.src='data:image/jpeg;base64,'+d.frame_heatmap;
+    hmTitle.textContent='Frame Heatmap (JET)';
+  }
+}
+
+/* ── Blinker ── */
+const blinkDot=document.getElementById('blinkDot');
+const blinkLbl=document.getElementById('blinker-label');
+function setLive(s){
+  blinkDot.className='blinker-dot '+s;
+  blinkLbl.className=s;
+  blinkLbl.textContent={live:'VIDEO PROCESSING',stopped:'PROCESSING STOPPED',connecting:'CONNECTING'}[s]||s;
+}
+
+/* ── Toggles ── */
+function setBnMode(m){
+  fetch(`/control/bn_mode/${m}`);
+  document.getElementById('togCurr').classList.toggle('active-bn',m==='current');
+  document.getElementById('togPred').classList.toggle('active-bn',m==='predicted');
+  log(`BN mode → ${m.toUpperCase()}`,'lg');
+}
+function setHmView(m){
+  currentHmView=m;
+  fetch(`/control/hm_view/${m}`);
+  document.getElementById('togFrame').classList.toggle('active-hm',m==='frame');
+  document.getElementById('togCum').classList.toggle('active-hm',m==='cumulative');
+  log(`Heatmap sidebar → ${m.toUpperCase()}`,'lg');
+}
+
+/* ── Log ── */
+const logEl=document.getElementById('log'); let lines=[];
+function log(msg,cls='lm'){
+  const ts=new Date().toTimeString().slice(0,8);
+  lines.push(`<span class="lt">[${ts}]</span> <span class="${cls}">${msg}</span>`);
+  if(lines.length>80) lines.shift();
+  logEl.innerHTML=lines.slice(-12).join('<br>');
+  logEl.scrollTop=logEl.scrollHeight;
+}
+
+/* ── WebSocket ── */
+const fpsEl=document.getElementById('fpsEl');
+const feedEl=document.getElementById('feed');
+const nosig=document.getElementById('nosig');
+const cntEl=document.getElementById('cnt');
+let lastCnt=-1,lastBns=0,ws;
+
+function connect(){
+  setLive('connecting');
+  ws=new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen=()=>{setLive('live');log('Stream connected','lg')};
+  ws.onmessage=e=>{
+    const d=JSON.parse(e.data);
+    feedEl.src='data:image/jpeg;base64,'+d.frame;
+    nosig.style.display='none';
+    cntEl.textContent=d.count??0;
+    fpsEl.textContent=(d.fps??0).toFixed(1)+' FPS';
+    if(d.temporal&&d.temporal.length>1){tcData=d.temporal;drawChart();}
+    document.getElementById('pmov').textContent=d.mov_moving??0;
+    document.getElementById('pslow').textContent=d.mov_slow??0;
+    document.getElementById('pstand').textContent=d.mov_standing??0;
+    document.getElementById('pbn').textContent=(d.bottlenecks??[]).length;
+    document.getElementById('pstat').textContent=(d.max_stationary??0)+'s';
+    updGrid(d.grid,d.bottlenecks,d.bn_mode);
+    updHeatmap(d);
+    updInsights(d.insights,d.max_stationary??0);
+    updTurnaround(d.turnarounds);
+    const cnt=d.count??0, bnLen=(d.bottlenecks??[]).length;
+    if(lastCnt>=0&&Math.abs(cnt-lastCnt)>=5)
+      log(cnt>lastCnt?`▲ Crowd → ${cnt}`:`▼ Crowd → ${cnt}`);
+    if(bnLen>lastBns&&bnLen>0)
+      log(`⚠ ${bnLen} ${(d.bn_mode??'current').toUpperCase()} bottleneck(s)`,'lw');
+    lastCnt=cnt; lastBns=bnLen;
+  };
+  ws.onerror=()=>{setLive('stopped');log('WebSocket error','lw')};
+  ws.onclose=()=>{setLive('stopped');log('Reconnecting…','lw');setTimeout(connect,2000)};
+}
+
+log('CrowdVision ready');
+connect();
+window.addEventListener('resize',drawChart);
+</script>
+</body>
+</html>
